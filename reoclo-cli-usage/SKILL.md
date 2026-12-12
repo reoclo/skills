@@ -475,7 +475,7 @@ reoclo builds cancel <id>                 # cancel a queued or running build
 
 ## Test servers
 
-Test servers run the tests a repository declares in `ci/reoclo/tests/<name>.yml` on machines Reoclo creates in the organization's own AWS or Hetzner account. They are switched on per organization; when they are off the commands answer 404.
+Test servers run the tests a repository declares in `ci/reoclo/tests/<name>.yml` on machines Reoclo creates in the organization's own AWS or Hetzner account, or on servers the organization already registered (always-on pools, CLI 0.127.0). They are switched on per organization; when they are off the commands answer 404.
 
 ```bash
 reoclo test-pools ls | get <pool> | machines <pool>      # pools by slug or id
@@ -489,6 +489,8 @@ printf '%s' "$R2_SECRET" | reoclo storage-credentials create --name r2-main --ac
   --endpoint https://<account>.r2.cloudflarestorage.com --secret-key-stdin
 reoclo storage-credentials edit r2-main --description "CI bucket" | rm r2-main --yes
 reoclo test-pools rm <pool> --yes                        # needs no live machines or active runs
+reoclo test-pools create --name Fleet --mode always-on --server build-1 --server build-2   # always-on: your own servers, one job per server at a time
+reoclo test-pools edit fleet --server build-2 --server build-3   # --server replaces the list; the mode cannot change
 
 reoclo tests enable --repo acme/web          # organization admins; asks first, --yes skips; disable stops new runs
 reoclo tests ls --repo acme/web --refresh    # test files on the default branch, with their validation result
@@ -504,6 +506,7 @@ reoclo tests cancel 12 | rerun 12
 - `--credential` takes a cloud credential id or label, and the pool's provider comes from it. `--secret KEY=VALUE` is stored encrypted and never shown again; `get` lists variable names only. Names starting with `REOCLO_` are reserved.
 - Enabling tests lets anyone who can push to the repository run commands on machines in the organization's cloud account. Enable it only when the user asked for it and trusts the repository.
 - `--repo` takes `owner/name` or an id and defaults to the `origin` remote of the current checkout. `tests init` and `tests validate` read the files of the repository the command runs in.
+- An always-on pool takes 1 to 50 servers with the build or both role and a runner connection, and no cloud credential, location, machine type or budget. A server belongs to one test pool and never to a build pool. `test-pools ls` shows each pool's mode.
 - `tests validate` also prints warnings under a valid file: a pool that does not exist, a pool without the bucket a job's cache or artifacts need, and with `--repo` a repository whose tests are off. Warnings do not change the exit code. A job with a cache or artifacts cannot run until its pool has a bucket (`test-pools edit --storage-*`).
 - A step can run after an earlier one failed with `when: always` (or `when: failure`), for example to stop containers a test step started. `if:` is refused.
 - `tests run --wait` follows the run, prints each job and step as it changes with the job logs, and exits `0` when the run passes, `1` when it fails and `2` when it errors or is cancelled. With `-o json` it prints progress to stderr and the final run to stdout. Ctrl+C asks whether to cancel; answering no stops waiting and leaves the run going (exit `130`).
